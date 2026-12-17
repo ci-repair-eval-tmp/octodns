@@ -41,7 +41,12 @@ def idna_decode(name):
     pieces = name.lower().split('.')
     if any(p.startswith('xn--') for p in pieces):
         try:
-            # it's idna
+            # Decode overlong names label by label so record validation can
+            # report the encoded length even when idna rejects the full name.
+            if len(name) > 253:
+                return '.'.join(
+                    _decode(p) if p.startswith('xn--') else p for p in pieces
+                )
             if name.startswith('*'):
                 # idna.decode doesn't like the *
                 return f'*.{_decode(name[2:])}'
