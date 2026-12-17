@@ -37,6 +37,21 @@ def idna_encode(name):
             raise IdnaError(e)
 
 
+def _decode_domain(name):
+    try:
+        return _decode(name)
+    except _IDNAError as e:
+        if getattr(e, 'code', None) != 'domain_too_long':
+            raise
+        # Decode each label so validation can report the overlong name.
+        labels = name.split('.')
+        trailing_dot = labels[-1] == ''
+        if trailing_dot:
+            labels.pop()
+        decoded = '.'.join(_decode(label) for label in labels)
+        return decoded + '.' if trailing_dot else decoded
+
+
 def idna_decode(name):
     pieces = name.lower().split('.')
     if any(p.startswith('xn--') for p in pieces):
@@ -44,8 +59,8 @@ def idna_decode(name):
             # it's idna
             if name.startswith('*'):
                 # idna.decode doesn't like the *
-                return f'*.{_decode(name[2:])}'
-            return _decode(name)
+                return f'*.{_decode_domain(name[2:])}'
+            return _decode_domain(name)
         except _IDNAError as e:
             raise IdnaError(e)
     # not idna, just return as-is
